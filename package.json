@@ -77,7 +77,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@mcp-b/webmcp-polyfill": "^3.0.0"
+    "@w3c/webmcp-polyfill": "^0.2.2"
   },
   "peerDependencies": {
     "ai": ">=5",
@@ -100,7 +100,7 @@
     "@types/react-dom": "^19.2.3",
     "@xyflow/react": "^12.11.1",
     "ai": "^6.0.0",
-    "jsdom": "^25.0.0",
+    "jsdom": "^26.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.2.7",
     "tsup": "^8.3.0",

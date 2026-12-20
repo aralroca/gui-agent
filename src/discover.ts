@@ -3,25 +3,28 @@
  * gui-agent (the host app calling `registerTool` directly, a browser's native
  * agent surface, etc). The built-in agent loop sources tools from the local
  * {@link ToolRegistry}; this module lets it also see foreign tools via the
- * WebMCP producer-preview `getTools()` / `executeTool()` API.
+ * WebMCP `getTools()` / `executeTool()` API.
  */
 import { ensureModelContext } from "./polyfill.js";
-import { normalizeResult } from "./result.js";
+import { errorResult, normalizeResult } from "./result.js";
 import type { JSONSchema, RegisteredTool, ToolResultEnvelope } from "./types.js";
 
 interface RawTool {
   name: string;
   title?: string;
   description?: string;
-  inputSchema?: JSONSchema;
-  annotations?: Record<string, unknown>;
+  inputSchema?: JSONSchema | null;
+  annotations?: Record<string, unknown> | null;
 }
 
 /**
  * Read every tool currently exposed on `document.modelContext` and adapt each
  * into a {@link RegisteredTool} whose `execute` proxies through `executeTool()`.
  * Returns an empty array when discovery is unsupported (e.g. SSR, or a polyfill
- * build without the producer-preview surface).
+ * build without that surface).
+ *
+ * Each tool stands for one registration: once the page removes or replaces it,
+ * executing it returns an error instead of running its successor. Discover again.
  */
 export async function discoverExternalTools(): Promise<RegisteredTool[]> {
   const ctx = ensureModelContext();
@@ -37,7 +40,12 @@ export async function discoverExternalTools(): Promise<RegisteredTool[]> {
   return raw.map((handle) => {
     const meta = handle as RawTool;
     const execute = async (input: Record<string, unknown>): Promise<ToolResultEnvelope> => {
-      const result = await ctx.executeTool!(handle, JSON.stringify(input ?? {}));
+      let result: unknown;
+      try {
+        result = await ctx.executeTool!(handle, input ?? {});
+      } catch (error) {
+        return errorResult(error);
+      }
       if (result == null) return { content: [{ type: "text", text: "ok" }] };
       if (typeof result === "string") {
         try {

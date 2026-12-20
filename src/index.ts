@@ -10,7 +10,7 @@ export { GuiAgent, runAgent } from "./agent.js";
 export { defineTool, registry, ToolRegistry } from "./registry.js";
 export type { Dispose, RegisterOptions } from "./registry.js";
 export { discoverExternalTools } from "./discover.js";
-export { ensureModelContext, hasModelContext, initializeWebMCPPolyfill } from "./polyfill.js";
+export { ensureModelContext, hasModelContext } from "./polyfill.js";
 export { accessibleName, DomSnapshotter } from "./dom/snapshot.js";
 export { createDomTools } from "./dom/tools.js";
 export type { DomToolsOptions } from "./dom/tools.js";
