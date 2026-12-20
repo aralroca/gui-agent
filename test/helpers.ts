@@ -76,3 +76,69 @@ export function cursorAt(): { x: number; y: number } {
 export function highlightBackdrop(): HTMLElement | null {
   return document.querySelector("[data-gui-agent-highlight]")!.shadowRoot!.querySelector(".backdrop");
 }
+
+/** Let the registry's async mirroring land. */
+export const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+interface StrictTool {
+  name: string;
+  description: string;
+  inputSchema?: object;
+  annotations?: object;
+  execute: (input: Record<string, unknown>) => unknown;
+}
+
+/** What `getTools()` returns: one registration, as in webmachinelearning/webmcp#348. */
+class Tool {
+  readonly name: string;
+  readonly description: string;
+  readonly inputSchema: object | null;
+  readonly annotations: object | null;
+
+  constructor(readonly registration: StrictTool) {
+    this.name = registration.name;
+    this.description = registration.description;
+    this.inputSchema = registration.inputSchema ?? null;
+    this.annotations = registration.annotations ?? null;
+  }
+}
+
+/** A `document.modelContext` as strict as native Chrome 160. */
+export class StrictModelContext {
+  private readonly tools = new Set<StrictTool>();
+
+  async registerTool(tool: StrictTool, { signal }: { signal?: AbortSignal } = {}): Promise<void> {
+    if (signal?.aborted) throw signal.reason;
+    if ([...this.tools].some(({ name }) => name === tool.name)) {
+      throw new DOMException("Duplicate tool name", "InvalidStateError");
+    }
+    this.tools.add(tool);
+    signal?.addEventListener("abort", () => this.tools.delete(tool), { once: true });
+  }
+
+  async getTools(): Promise<Tool[]> {
+    return [...this.tools].map((tool) => new Tool(tool));
+  }
+
+  async executeTool(tool: Tool, input: object = {}): Promise<string> {
+    if (!(tool instanceof Tool)) throw new TypeError("parameter 1 is not of type 'Tool'.");
+    if (typeof input !== "object") throw new TypeError("parameter 2 is not of type 'object'.");
+    if (!this.tools.has(tool.registration)) throw new DOMException("Not found", "NotFoundError");
+
+    return JSON.stringify(await tool.registration.execute(input as Record<string, unknown>));
+  }
+}
+
+/** Put a {@link StrictModelContext} on `document`, as a browser with native WebMCP would. */
+export function installStrictModelContext(): { context: StrictModelContext; uninstall: () => void } {
+  const context = new StrictModelContext();
+
+  Object.defineProperty(document, "modelContext", { configurable: true, value: context });
+
+  return {
+    context,
+    uninstall: () => {
+      delete (document as { modelContext?: unknown }).modelContext;
+    },
+  };
+}

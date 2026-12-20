@@ -15,7 +15,7 @@ describe("registry mirror abort", () => {
     const onRejection = (reason: unknown) => rejections.push(reason);
 
     nodeProcess.on("unhandledRejection", onRejection);
-    Object.defineProperty(navigator, "modelContext", {
+    Object.defineProperty(document, "modelContext", {
       configurable: true,
       value: {
         registerTool: (_tool: unknown, options?: { signal?: AbortSignal }) =>

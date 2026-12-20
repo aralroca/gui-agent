@@ -24,6 +24,8 @@ export interface RegisterOptions {
 
 export class ToolRegistry {
   private tools = new Map<string, RegisteredTool>();
+  /** Aborting one withdraws that tool from `document.modelContext`. */
+  private mirrors = new WeakMap<RegisteredTool, AbortController>();
   private listeners = new Set<() => void>();
 
   /** All currently registered tools, in insertion order. */
@@ -107,7 +109,9 @@ export class ToolRegistry {
         });
 
     if (!options.skipModelContext) {
-      void finishSchema.then((schema) => this.mirror(tool, schema, options.signal));
+      const controller = new AbortController();
+      this.mirrors.set(tool, controller);
+      void finishSchema.then((schema) => this.mirror(tool, schema, controller.signal));
     }
 
     if (options.signal) {
@@ -124,7 +128,11 @@ export class ToolRegistry {
 
   /** Remove a tool by name. */
   unregister(name: string): void {
-    if (this.tools.delete(name)) this.emit();
+    const tool = this.tools.get(name);
+    if (!tool) return;
+    this.tools.delete(name);
+    this.mirrors.get(tool)?.abort();
+    this.emit();
   }
 
   /**
@@ -139,11 +147,13 @@ export class ToolRegistry {
   /** Remove every tool. */
   clear(): void {
     if (this.tools.size === 0) return;
+    for (const tool of this.tools.values()) this.mirrors.get(tool)?.abort();
     this.tools.clear();
     this.emit();
   }
 
-  private mirror(tool: RegisteredTool, schema: JSONSchema, signal?: AbortSignal): void {
+  private mirror(tool: RegisteredTool, schema: JSONSchema, signal: AbortSignal): void {
+    if (signal.aborted) return;
     const ctx = ensureModelContext();
     if (!ctx) return;
     try {
@@ -157,7 +167,7 @@ export class ToolRegistry {
             annotations: tool.annotations as Record<string, unknown>,
             execute: tool.execute,
           },
-          signal ? { signal } : undefined,
+          { signal },
         ),
       ).catch(() => {
         // Async rejections (duplicate registrations, AbortError when the

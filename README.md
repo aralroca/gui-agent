@@ -37,7 +37,7 @@
 Inspired by [page-agent](https://github.com/alibaba/page-agent), but built on the emerging [**WebMCP**](https://webmachinelearning.github.io/webmcp/) standard via a polyfill.
 
 - 📦 **Just an npm package.** `npm i @aralroca/gui-agent` and `import`. No script injection, no browser extension, no headless browser.
-- 🧩 **Standards-based.** Tools are registered on `document.modelContext` (WebMCP). The polyfill (`@mcp-b/webmcp-polyfill`) installs it where browsers don't natively support it yet.
+- 🧩 **Standards-based.** Tools are registered on `document.modelContext` (WebMCP). The official polyfill ([`@w3c/webmcp-polyfill`](https://github.com/w3c-oss/webmcp-polyfill)) installs it where browsers don't natively support it yet.
 - 🎯 **Producer + consumer in one.** Expose your app's actions as precise tools *and* fall back to text-based DOM driving for everything else.
 - 🧠 **Bring your own LLM.** A tiny provider-agnostic interface, plus a ready-made Vercel AI SDK adapter.
 - 🪶 **Headless core.** No UI imposed — wire it to your own chat, command bar, or voice.
@@ -102,6 +102,8 @@ await agent.run("Invite jane@acme.com to the team as admin");
 ```
 
 Importing the package installs the WebMCP polyfill automatically — **no `<script>` tag**.
+
+> `document.modelContext` only exists on HTTPS pages and localhost, and the polyfill needs Chrome 126, Firefox 126 or Safari 18. Without it the agent still runs every tool from its own registry; only other WebMCP agents can't see them.
 
 ## How it works
 
@@ -172,7 +174,7 @@ In short: reach for **page-agent** to automate sites you *don't* own; reach for 
 | `new GuiAgent(options)` / `agent.run(goal, signal?)` | The agent loop. Options: `{ llm, systemPrompt?, maxSteps?, domFallback?, confirm?, onStep?, domTools? }`. |
 | `runAgent(goal, options)` | One-shot convenience. |
 | `registry` / `ToolRegistry` | The tool registry (source of truth, mirrored to `document.modelContext`). |
-| `discoverExternalTools()` | Read tools registered on `document.modelContext` by other code. |
+| `discoverExternalTools()` | Read tools registered on `document.modelContext` by other code. Each stands for one registration: after the page removes or replaces it, executing it returns an error, so discover again. |
 | `ensureModelContext()` / `hasModelContext()` | Polyfill bootstrap helpers. |
 | `DomSnapshotter` / `createDomTools()` | The DOM-fallback primitives, if you want them standalone. |
 | `dragAndDrop(source, target, timing?)` → `{ dropped, refused }` | Drag one element onto another by firing the page's HTML5 drag and drop events (`dragstart` → `dragenter` → `dragover` → `drop` → `dragend`, one shared `DataTransfer`). The page's own rules decide: a target that doesn't cancel `dragover` gets no `drop`. Pass `VISIBLE_DRAG` to pace it like the visualizer's pointer. |
